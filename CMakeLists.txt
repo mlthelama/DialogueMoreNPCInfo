@@ -13,7 +13,7 @@ macro(set_from_environment VARIABLE)
 	endif ()
 endmacro()
 
-set_from_environment(VCPKG_ROOT)
+set(SCS_COMMONLIB_ROOT "" CACHE PATH "CommonLibSSE-NG source checkout (optional, for Skyrim 1.7.x)")
 
 if (DEFINED VCPKG_ROOT)
 	set(CMAKE_TOOLCHAIN_FILE "${VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake" CACHE STRING "")
@@ -85,14 +85,26 @@ set(Boost_USE_STATIC_LIBS ON)
 
 
 # ---- Dependencies ----
-
-if (DEFINED DMNI_COMMONLIB_ROOT AND NOT "${DMNI_COMMONLIB_ROOT}" STREQUAL "")
-	add_subdirectory("${DMNI_COMMONLIB_ROOT}" CommonLibSSE)
+find_package(spdlog REQUIRED CONFIG)
+if (SCS_COMMONLIB_ROOT)
+	set(ENABLE_SKYRIM_SE ON CACHE BOOL "" FORCE)
+	set(ENABLE_SKYRIM_AE ON CACHE BOOL "" FORCE)
+	set(ENABLE_SKYRIM_VR OFF CACHE BOOL "" FORCE)
+	set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
+	set(COMMONLIB_PREBUILT OFF CACHE BOOL "" FORCE)
+	set(COMMONLIB_ENABLE_IPO OFF CACHE BOOL "" FORCE)
+	set(CommonLibPath "${SCS_COMMONLIB_ROOT}")
 else ()
-	find_package(CommonLibSSE CONFIG REQUIRED)
+	set(CommonLibPath "extern/CommonLibSSE-NG")
 endif ()
 
-find_package(spdlog REQUIRED CONFIG)
+find_path(CLIB_UTIL_INCLUDE_DIRS "ClibUtil/utils.hpp")
+if (SCS_COMMONLIB_ROOT)
+	find_path(TOMLPLUSPLUS_INCLUDE_DIRS "toml++/toml.h")
+endif ()
+
+set(CommonLibName "CommonLibSSE")
+set(GameVersion "Skyrim")
 
 # ---- Add source files ----
 
@@ -132,12 +144,19 @@ target_compile_features(
 		cxx_std_23
 )
 
+add_subdirectory(${CommonLibPath} ${CommonLibName} EXCLUDE_FROM_ALL)
+
 target_include_directories(
 	${PROJECT_NAME}
 	PRIVATE
 		${CMAKE_CURRENT_BINARY_DIR}/include
 		${CMAKE_CURRENT_SOURCE_DIR}/src
 )
+
+if (SCS_COMMONLIB_ROOT)
+	target_compile_definitions(${PROJECT_NAME} PRIVATE UNICODE _UNICODE)
+endif()
+
 
 target_link_libraries(
 	${PROJECT_NAME}
@@ -146,7 +165,7 @@ target_link_libraries(
 		spdlog::spdlog
 )
 
-if (MSVC)
+if (MSVC AND NOT SCS_COMMONLIB_ROOT)
 	target_compile_options(
 		${PROJECT_NAME}
 		PRIVATE
