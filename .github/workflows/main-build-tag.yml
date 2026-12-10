@@ -3,23 +3,18 @@ name: Main Tag CI
 on:
   push:
     tags:
-    - '*'
-    paths:
-      - '.github/workflows/main_ci.yml'
-      - 'cmake/**'
-      - 'src/**'
-      - 'CMakeLists.txt'
-      - 'CMakePresets.json'
-      - 'vcpkg-configuration.json'
-      - 'vcpkg.json'
+      - '*'
   workflow_dispatch:
 
 env:
   VCPKG_COMMIT_ID: 93895b28ea7bc8cda10f156c5d336f3fc070f8b1
+  VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/vcpkg-cache,readwrite"
 
 jobs:
   build-tag-release:
-    runs-on: windows-latest
+    runs-on: windows-2022
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
 
@@ -30,8 +25,17 @@ jobs:
           path: main
           submodules: recursive
 
-      - name: Setup MSVC Environment
-        uses: ilammy/msvc-dev-cmd@v1.10.0
+      - name: Cache vcpkg binaries
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg-cache
+          key: vcpkg-${{ runner.os }}-${{ env.VCPKG_COMMIT_ID }}-${{ hashFiles('main/vcpkg.json', 'main/vcpkg-configuration.json', 'main/cmake/ports/**') }}
+          restore-keys: |
+            vcpkg-${{ runner.os }}-${{ env.VCPKG_COMMIT_ID }}-
+
+      - name: Create vcpkg cache dir
+        shell: pwsh
+        run: New-Item -ItemType Directory -Force -Path "${{ github.workspace }}/vcpkg-cache" | Out-Null
 
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
@@ -46,17 +50,25 @@ jobs:
           buildPreset: 'vs2022-windows'
           buildPresetAdditionalArgs: "['--config Release']"
 
-      - name: setup python
-        uses: actions/setup-python@v4
-        with:
-          python-version: '3.10' # install the python version needed
+      - name: Dump vcpkg logs
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse -Path main/build -Include *-out.log,*-err.log,vcpkg-manifest-install.log -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host "=== $($_.FullName) ==="; Get-Content $_.FullName }
 
-      - name: execute py script 
-        run: python ${{ github.workspace }}/main/scripts/archive_artifacts.py --name DialogueMoreNPCInfo --dll build/Release/DialogueMoreNPCInfo.dll --pdb build/Release/DialogueMoreNPCInfo.pdb --dir main
-
-      - uses: xresloader/upload-to-github-release@main
+      - name: Setup python
+        uses: actions/setup-python@v5
         with:
-          file: "${{ github.workspace }}/artifacts/DialogueMoreNPCInfo.zip"
+          python-version: '3.10'
+
+      - name: Create release archive
+        run: python "${{ github.workspace }}/main/scripts/archive_artifacts.py" --name SkyrimCharacterSheet --dll build/Release/SkyrimCharacterSheet.dll --pdb build/Release/SkyrimCharacterSheet.pdb --dir main
+
+      - name: Upload to GitHub release
+        uses: xresloader/upload-to-github-release@v1
+        with:
+          file: "${{ github.workspace }}/artifacts/SkyrimCharacterSheet.zip"
           branches: "main;dev"
           tags: true
           verbose: true
@@ -64,4 +76,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: SkyrimCharacterSheet
-          path: ${{ github.workspace }}/artifacts/DialogueMoreNPCInfo.zip
+          path: ${{ github.workspace }}/artifacts/SkyrimCharacterSheet.zip

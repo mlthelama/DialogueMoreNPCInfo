@@ -187,7 +187,7 @@ namespace scaleform {
                      element_t{ std::ref(key_value_relation_), "_root.rootObj.keyValueRelation"sv },
                      element_t{ std::ref(key_value_best_skill_first_), "_root.rootObj.keyValueBestSkillFirst"sv },
                      element_t{ std::ref(key_value_best_skill_second_), "_root.rootObj.keyValueBestSkillSecond"sv } };
-                 const auto& [object, path] : objects) {
+                const auto& [object, path] : objects) {
                 auto& instance = object.get().GetInstance();
                 [[maybe_unused]] const auto success = view_->GetVariable(std::addressof(instance), path.data());
                 assert(success && instance.IsObject());
