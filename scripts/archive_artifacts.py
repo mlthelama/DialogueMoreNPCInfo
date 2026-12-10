@@ -17,7 +17,7 @@ def make_rel_archive(a_args):
     archive.write(os.path.join(v_pwd, a_args.dll), "SKSE/Plugins/{}".format(os.path.basename(a_args.dll)))
     archive.write(os.path.join(v_pwd, a_args.pdb), "SKSE/Plugins/{}".format(os.path.basename(a_args.pdb)))
 
-    archive.write(os.path.join(v_pwd, "swf", "out", "DialogueInfoMenu.swf"), "Interface/DialogueInfoMenu.swf")
+    archive.write(os.path.join(v_pwd, "swf", "standard", "DialogueInfoMenu.swf"), "Interface/DialogueInfoMenu.swf")
     archive.write(os.path.join(v_pwd, "translations", "DialogueMoreNPCInfo_english.txt"),
                   "Interface/Translations/DialogueMoreNPCInfo_english.txt")
     archive.write(os.path.join(v_pwd, "DialogueMoreNPCInfo.ini"), "SKSE/Plugins/DialogueMoreNPCInfo.ini")
