@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 set(NAME "DialogueMoreNPCInfo")
-set(VERSION 1.0.8.0)
+set(VERSION 1.0.9.0)
 
 # ---- Options ----
 
@@ -13,20 +13,24 @@ macro(set_from_environment VARIABLE)
 	endif ()
 endmacro()
 
-set_from_environment(VCPKG_ROOT)
+set(SCS_COMMONLIB_ROOT "" CACHE PATH "CommonLibSSE-NG source checkout (optional, for Skyrim 1.7.x)")
 
-if (DEFINED VCPKG_ROOT)
-	set(CMAKE_TOOLCHAIN_FILE "${VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake" CACHE STRING "")
-	set(VCPKG_TARGET_TRIPLET "x64-windows-static" CACHE STRING "")
-else ()
-	message(
-		WARNING
-		"Variable VCPKG_ROOT is not set. Continuing without vcpkg."
-	)
+if (NOT SCS_COMMONLIB_ROOT)
+	set_from_environment(VCPKG_ROOT)
+
+	if (DEFINED VCPKG_ROOT)
+		set(CMAKE_TOOLCHAIN_FILE "${VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake" CACHE STRING "")
+		set(VCPKG_TARGET_TRIPLET "x64-windows-static" CACHE STRING "")
+	else ()
+		message(
+			WARNING
+			"Variable VCPKG_ROOT is not set. Continuing without vcpkg."
+		)
+	endif ()
+
+	set(Boost_USE_STATIC_RUNTIME OFF CACHE BOOL "")
+	set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" CACHE STRING "")
 endif ()
-
-set(Boost_USE_STATIC_RUNTIME OFF CACHE BOOL "")
-set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" CACHE STRING "")
 
 option(ENABLE_SKYRIM_SE "Enable support for Skyrim SE in the dynamic runtime feature." ON)
 option(ENABLE_SKYRIM_AE "Enable support for Skyrim AE in the dynamic runtime feature." ON)
@@ -76,23 +80,36 @@ if (MSVC)
 	endif ()
 endif ()
 
-if (NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if (NOT SCS_COMMONLIB_ROOT)
 	set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
+	set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_DEBUG OFF)
 endif ()
-set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_DEBUG OFF)
 
 set(Boost_USE_STATIC_LIBS ON)
 
-
 # ---- Dependencies ----
-
-if (DEFINED DMNI_COMMONLIB_ROOT AND NOT "${DMNI_COMMONLIB_ROOT}" STREQUAL "")
-	add_subdirectory("${DMNI_COMMONLIB_ROOT}" CommonLibSSE)
+find_package(spdlog REQUIRED CONFIG)
+if (SCS_COMMONLIB_ROOT)
+	set(ENABLE_SKYRIM_SE ON CACHE BOOL "" FORCE)
+	set(ENABLE_SKYRIM_AE ON CACHE BOOL "" FORCE)
+	set(ENABLE_SKYRIM_VR OFF CACHE BOOL "" FORCE)
+	set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
+	set(COMMONLIB_PREBUILT OFF CACHE BOOL "" FORCE)
+	set(COMMONLIB_ENABLE_IPO OFF CACHE BOOL "" FORCE)
+	set(CommonLibPath "${SCS_COMMONLIB_ROOT}")
 else ()
-	find_package(CommonLibSSE CONFIG REQUIRED)
+	set(CommonLibPath "extern/CommonLibSSE-NG")
 endif ()
 
-find_package(spdlog REQUIRED CONFIG)
+find_path(CLIB_UTIL_INCLUDE_DIRS "ClibUtil/utils.hpp")
+if (SCS_COMMONLIB_ROOT)
+	find_path(TOMLPLUSPLUS_INCLUDE_DIRS "toml++/toml.h")
+endif ()
+
+set(CommonLibName "CommonLibSSE")
+set(GameVersion "Skyrim")
 
 # ---- Add source files ----
 
@@ -132,21 +149,29 @@ target_compile_features(
 		cxx_std_23
 )
 
+add_subdirectory(${CommonLibPath} ${CommonLibName} EXCLUDE_FROM_ALL)
+
 target_include_directories(
 	${PROJECT_NAME}
 	PRIVATE
 		${CMAKE_CURRENT_BINARY_DIR}/include
 		${CMAKE_CURRENT_SOURCE_DIR}/src
+		${CLIB_UTIL_INCLUDE_DIRS}
 )
+
+if (SCS_COMMONLIB_ROOT)
+	target_compile_definitions(${PROJECT_NAME} PRIVATE UNICODE _UNICODE)
+endif()
+
 
 target_link_libraries(
 	${PROJECT_NAME}
 	PRIVATE
+    spdlog::spdlog
 		CommonLibSSE::CommonLibSSE
-		spdlog::spdlog
 )
 
-if (MSVC)
+if (MSVC AND NOT SCS_COMMONLIB_ROOT)
 	target_compile_options(
 		${PROJECT_NAME}
 		PRIVATE
@@ -182,18 +207,17 @@ if (MSVC)
 			/external:W0
 
 			/W4	# Warning level
+			/WX	# Warning level (warnings are errors)
 
 			"$<$<CONFIG:DEBUG>:>"
 			"$<$<CONFIG:RELEASE>:/Zc:inline;/JMC-;/Ob3>"
 	)
-	if (NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-		target_compile_options(${PROJECT_NAME} PRIVATE /WX)
-		target_link_options(${PROJECT_NAME} PRIVATE /WX)
-	endif ()
 
 	target_link_options(
 		${PROJECT_NAME}
 		PRIVATE
+			/WX	# Treat Linker Warnings as Errors
+
 			"$<$<CONFIG:DEBUG>:/INCREMENTAL;/OPT:NOREF;/OPT:NOICF>"
 			"$<$<CONFIG:RELEASE>:/INCREMENTAL:NO;/OPT:REF;/OPT:ICF;/DEBUG:FULL>"
 	)
