@@ -1,3 +1,6 @@
 [submodule "extern/IconsForDMNI"]
 	path = extern/IconsForDMNI
 	url = https://github.com/mlthelama/IconsForDMNI.git
+[submodule "extern/CommonLibSSE-NG"]
+	path = extern/CommonLibSSE-NG
+	url = https://github.com/alandtse/CommonLibSSE-NG.git
