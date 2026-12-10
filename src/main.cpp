@@ -71,7 +71,7 @@ EXTERN_C [[maybe_unused]] __declspec(dllexport) bool __cdecl SKSEPlugin_Load(con
 
     logger::info("{} loading"sv, Version::PROJECT);
 
-    SKSE::Init(a_skse, false);
+    Init(a_skse, false);
 
     SKSE::GetMessagingInterface()->RegisterListener([](SKSE::MessagingInterface::Message* a_msg) {
         switch (a_msg->type) {
