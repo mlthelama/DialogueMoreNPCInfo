@@ -66,7 +66,7 @@ void init_logger() {
     }
 }
 
-EXTERN_C [[maybe_unused]] __declspec(dllexport) bool SKSEAPI SKSEPlugin_Load(const SKSE::LoadInterface* a_skse) {
+EXTERN_C [[maybe_unused]] __declspec(dllexport) bool __cdecl SKSEPlugin_Load(const SKSE::LoadInterface* a_skse) {
 #ifndef NDEBUG
     while (!IsDebuggerPresent()) {};
 #endif
@@ -77,7 +77,7 @@ EXTERN_C [[maybe_unused]] __declspec(dllexport) bool SKSEAPI SKSEPlugin_Load(con
 
     logger::info("{} loading"sv, Version::PROJECT);
 
-    Init(a_skse);
+    SKSE::Init(a_skse, false);
 
     SKSE::GetMessagingInterface()->RegisterListener([](SKSE::MessagingInterface::Message* a_msg) {
         switch (a_msg->type) {
@@ -100,14 +100,13 @@ EXTERN_C [[maybe_unused]] __declspec(dllexport) constinit auto SKSEPlugin_Versio
     v.PluginName(Version::PROJECT);
     v.AuthorName(Version::AUTHOR);
     v.PluginVersion({ Version::MAJOR, Version::MINOR, Version::PATCH, Version::BETA });
-    v.UsesAddressLibrary(true);
-    v.CompatibleVersions({ SKSE::RUNTIME_SSE_1_6_353 });
-    v.HasNoStructUse(true);
+    v.UsesAddressLibrary();
+    v.UsesNoStructs();
     return v;
 }();
 
-EXTERN_C [[maybe_unused]] __declspec(dllexport) bool SKSEAPI SKSEPlugin_Query(const SKSE::QueryInterface* a_skse,
-    SKSE::PluginInfo* pluginInfo) {
+EXTERN_C [[maybe_unused]] __declspec(dllexport) bool __cdecl
+    SKSEPlugin_Query(const SKSE::QueryInterface* a_skse, SKSE::PluginInfo* pluginInfo) {
     pluginInfo->name = SKSEPlugin_Version.pluginName;
     pluginInfo->infoVersion = SKSE::PluginInfo::kVersion;
     pluginInfo->version = SKSEPlugin_Version.pluginVersion;
@@ -120,7 +119,7 @@ EXTERN_C [[maybe_unused]] __declspec(dllexport) bool SKSEAPI SKSEPlugin_Query(co
 
     const auto ver = a_skse->RuntimeVersion();
     if (ver < SKSE::RUNTIME_SSE_1_5_39) {
-        logger::critical(FMT_STRING("Unsupported runtime version {}"), ver.string());
+        logger::critical("Unsupported runtime version {}", ver.string());
         return false;
     }
 
